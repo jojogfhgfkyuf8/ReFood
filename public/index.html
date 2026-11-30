@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestión de Usuarios - Refood API</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 15px; background: #f4f4f9; }
+    h1 { text-align: center; color: #333; }
+    .menu { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+    .menu button { padding: 10px 15px; border: none; background: #007bff; color: white; cursor: pointer; border-radius: 5px; font-weight: bold; }
+    .menu button:hover { background: #0056b3; }
+    .seccion { display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .activa { display: block; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #007bff; color: white; }
+    input, select { width: 100%; padding: 8px; margin: 5px 0 15px; box-sizing: border-box; }
+    button.accion { background: #28a745; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; }
+    button.peligro { background: #dc3545; }
+    #alerta { margin-top: 15px; padding: 10px; border-radius: 5px; display: none; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>Panel de Control - Usuarios</h1>
+
+  <!-- Menú de navegación por secciones -->
+  <div class="menu">
+    <button onclick="mostrarSeccion('sec-get')">Ver Todos (GET)</button>
+    <button onclick="mostrarSeccion('sec-get-id')">Buscar por ID (GET)</button>
+    <button onclick="mostrarSeccion('sec-insert')">Insertar (POST)</button>
+    <button onclick="mostrarSeccion('sec-update')">Actualizar (PUT)</button>
+    <button onclick="mostrarSeccion('sec-delete')">Eliminar (DELETE)</button>
+  </div>
+
+  <div id="alerta"></div>
+
+  <!-- SECCIÓN 1: GET TODOS -->
+  <div id="sec-get" class="seccion activa">
+    <h2>Lista de Todos los Usuarios</h2>
+    <button class="accion" onclick="cargarUsuarios()">Refrescar Tabla</button>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Correo</th>
+          <th>Tipo</th>
+          <th>Fecha Registro</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-usuarios"></tbody>
+    </table>
+  </div>
+
+  <!-- SECCIÓN 2: GET BY ID -->
+  <div id="sec-get-id" class="seccion">
+    <h2>Buscar Usuario por ID</h2>
+    <input type="number" id="buscar-id" placeholder="Introduce el ID del usuario (ej. 1)">
+    <button class="accion" onclick="buscarPorId()">Buscar</button>
+    <div id="resultado-id" style="margin-top: 15px;"></div>
+  </div>
+
+  <!-- SECCIÓN 3: INSERT -->
+  <div id="sec-insert" class="seccion">
+    <h2>Registrar Nuevo Usuario</h2>
+    <input type="text" id="ins-nombre" placeholder="Nombre completo">
+    <input type="email" id="ins-correo" placeholder="Correo electrónico">
+    <input type="password" id="ins-pass" placeholder="Contraseña">
+    <select id="ins-tipo">
+      <option value="Usuario">Usuario</option>
+      <option value="Propietario">Propietario</option>
+      <option value="Estudiante">Estudiante</option>
+      <option value="Mayor">Mayor</option>
+    </select>
+    <input type="date" id="ins-registro">
+    <button class="accion" onclick="insertarUsuario()">Guardar Usuario</button>
+  </div>
+
+  <!-- SECCIÓN 4: UPDATE -->
+  <div id="sec-update" class="seccion">
+    <h2>Actualizar Usuario</h2>
+    <label>Selecciona el usuario a modificar:</label>
+    <select id="upd-select" onchange="rellenarFormularioUpdate()"></select>
+    
+    <input type="text" id="upd-nombre" placeholder="Nombre completo">
+    <input type="email" id="upd-correo" placeholder="Correo electrónico">
+    <input type="password" id="upd-pass" placeholder="Contraseña">
+    <select id="upd-tipo">
+      <option value="Usuario">Usuario</option>
+      <option value="Propietario">Propietario</option>
+      <option value="Estudiante">Estudiante</option>
+      <option value="Mayor">Mayor</option>
+    </select>
+    <input type="text" id="upd-registro" placeholder="Fecha de registro">
+    <button class="accion" onclick="actualizarUsuario()">Actualizar Datos</button>
+  </div>
+
+  <!-- SECCIÓN 5: DELETE -->
+  <div id="sec-delete" class="seccion">
+    <h2>Eliminar Usuario</h2>
+    <label>Selecciona el usuario a eliminar:</label>
+    <select id="del-select"></select>
+    <button class="accion peligro" onclick="eliminarUsuario()">Eliminar Definitivamente</button>
+  </div>
+
+  <script>
+    let listaUsuarios = [];
+
+    // Cambiar de pestaña y recargar datos necesarios
+    function mostrarSeccion(id) {
+      document.querySelectorAll('.seccion').forEach(sec => sec.classList.remove('activa'));
+      document.getElementById(id).classList.add('activa');
+      document.getElementById('alerta').style.display = 'none';
+      cargarUsuarios(); // Actualiza la tabla y los desplegables
+    }
+
+    function mostrarMensaje(texto, esError = false) {
+      const alerta = document.getElementById('alerta');
+      alerta.textContent = texto;
+      alerta.style.display = 'block';
+      alerta.style.background = esError ? '#f8d7da' : '#d4edda';
+      alerta.style.color = esError ? '#721c24' : '#155724';
+    }
+
+    // 1. Cargar usuarios (para tabla y desplegables)
+    async function cargarUsuarios() {
+      const res = await fetch('/api/usuarios');
+      listaUsuarios = await res.json();
+
+      // Llenar tabla GET
+      const tbody = document.getElementById('tabla-usuarios');
+      tbody.innerHTML = '';
+      listaUsuarios.forEach(u => {
+        tbody.innerHTML += `<tr>
+          <td>${u.IdUsuarios}</td>
+          <td>${u.Nombre_Usuarios}</td>
+          <td>${u.Correo_Usuarios}</td>
+          <td>${u.Tipo_Usuarios}</td>
+          <td>${u.Registro_Usuarios}</td>
+        </tr>`;
+      });
+
+      // Llenar desplegables de Update y Delete
+      const updSelect = document.getElementById('upd-select');
+      const delSelect = document.getElementById('del-select');
+      updSelect.innerHTML = '<option value="">-- Selecciona un usuario --</option>';
+      delSelect.innerHTML = '<option value="">-- Selecciona un usuario --</option>';
+
+      listaUsuarios.forEach(u => {
+        const opcion = `<option value="${u.IdUsuarios}">${u.IdUsuarios} - ${u.Nombre_Usuarios} (${u.Correo_Usuarios})</option>`;
+        updSelect.innerHTML += opcion;
+        delSelect.innerHTML += opcion;
+      });
+    }
+
+    // 2. Buscar por ID
+    async function buscarPorId() {
+      const id = document.getElementById('buscar-id').value;
+      const divRes = document.getElementById('resultado-id');
+      if (!id) return mostrarMensaje('Escribe un ID válido', true);
+
+      const res = await fetch(`/api/usuarios/${id}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        divRes.innerHTML = '';
+        return mostrarMensaje(data.mensaje, true);
+      }
+
+      divRes.innerHTML = `
+        <p><strong>ID:</strong> ${data.IdUsuarios}</p>
+        <p><strong>Nombre:</strong> ${data.Nombre_Usuarios}</p>
+        <p><strong>Correo:</strong> ${data.Correo_Usuarios}</p>
+        <p><strong>Tipo:</strong> ${data.Tipo_Usuarios}</p>
+        <p><strong>Registro:</strong> ${data.Registro_Usuarios}</p>
+      `;
+    }
+
+    // 3. Insertar usuario
+    async function insertarUsuario() {
+      const nuevoUsuario = {
+        Nombre_Usuarios: document.getElementById('ins-nombre').value,
+        Correo_Usuarios: document.getElementById('ins-correo').value,
+        Contraseña_Usuarios: document.getElementById('ins-pass').value,
+        Tipo_Usuarios: document.getElementById('ins-tipo').value,
+        Registro_Usuarios: document.getElementById('ins-registro').value
+      };
+
+      const res = await fetch('/api/usuarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nuevoUsuario)
+      });
+      const data = await res.json();
+
+      mostrarMensaje(data.mensaje, !res.ok);
+      if (res.ok) cargarUsuarios();
+    }
+
+    // Autorrellenar campos cuando se elige usuario en el desplegable de Update
+    function rellenarFormularioUpdate() {
+      const id = Number(document.getElementById('upd-select').value);
+      const usuario = listaUsuarios.find(u => u.IdUsuarios === id);
+      if (!usuario) return;
+
+      document.getElementById('upd-nombre').value = usuario.Nombre_Usuarios;
+      document.getElementById('upd-correo').value = usuario.Correo_Usuarios;
+      document.getElementById('upd-pass').value = usuario.Contraseña_Usuarios;
+      document.getElementById('upd-tipo').value = usuario.Tipo_Usuarios;
+      document.getElementById('upd-registro').value = usuario.Registro_Usuarios;
+    }
+
+    // 4. Actualizar usuario
+    async function actualizarUsuario() {
+      const id = document.getElementById('upd-select').value;
+      if (!id) return mostrarMensaje('Selecciona un usuario del desplegable', true);
+
+      const datosActualizados = {
+        Nombre_Usuarios: document.getElementById('upd-nombre').value,
+        Correo_Usuarios: document.getElementById('upd-correo').value,
+        Contraseña_Usuarios: document.getElementById('upd-pass').value,
+        Tipo_Usuarios: document.getElementById('upd-tipo').value,
+        Registro_Usuarios: document.getElementById('upd-registro').value
+      };
+
+      const res = await fetch(`/api/usuarios/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datosActualizados)
+      });
+      const data = await res.json();
+
+      mostrarMensaje(data.mensaje, !res.ok);
+      if (res.ok) cargarUsuarios();
+    }
+
+    // 5. Eliminar usuario
+    async function eliminarUsuario() {
+      const id = document.getElementById('del-select').value;
+      if (!id) return mostrarMensaje('Selecciona un usuario para eliminar', true);
+
+      const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+
+      mostrarMensaje(data.mensaje, !res.ok);
+      if (res.ok) cargarUsuarios();
+    }
+
+    // Cargar datos al abrir la página por primera vez
+    cargarUsuarios();
+  </script>
+</body>
+</html>
