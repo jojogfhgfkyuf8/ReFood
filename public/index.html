@@ -6,7 +6,7 @@
   <style>
     body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 15px; background: #f4f4f9; }
     h1 { text-align: center; color: #333; }
-    .menu { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+    .menu { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
     .menu button { padding: 10px 15px; border: none; background: #007bff; color: white; cursor: pointer; border-radius: 5px; font-weight: bold; }
     .menu button:hover { background: #0056b3; }
     .seccion { display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
@@ -67,13 +67,14 @@
     <input type="text" id="ins-nombre" placeholder="Nombre completo">
     <input type="email" id="ins-correo" placeholder="Correo electrónico">
     <input type="password" id="ins-pass" placeholder="Contraseña">
+    <input type="text" id="ins-foto" placeholder="Nombre de la foto (ej. avatar.png)">
     <select id="ins-tipo">
       <option value="Usuario">Usuario</option>
       <option value="Propietario">Propietario</option>
       <option value="Estudiante">Estudiante</option>
-      <option value="Mayor">Mayor</option>
+      <option value="+60">+60</option>
+      <option value="Dependiente">Dependiente</option>
     </select>
-    <input type="date" id="ins-registro">
     <button class="accion" onclick="insertarUsuario()">Guardar Usuario</button>
   </div>
 
@@ -85,14 +86,15 @@
     
     <input type="text" id="upd-nombre" placeholder="Nombre completo">
     <input type="email" id="upd-correo" placeholder="Correo electrónico">
-    <input type="password" id="upd-pass" placeholder="Contraseña">
+    <input type="password" id="upd-pass" placeholder="Contraseña (nueva o actual)">
+    <input type="text" id="upd-foto" placeholder="Nombre de la foto (ej. avatar.png)">
     <select id="upd-tipo">
       <option value="Usuario">Usuario</option>
       <option value="Propietario">Propietario</option>
       <option value="Estudiante">Estudiante</option>
-      <option value="Mayor">Mayor</option>
+      <option value="+60">+60</option>
+      <option value="Dependiente">Dependiente</option>
     </select>
-    <input type="text" id="upd-registro" placeholder="Fecha de registro">
     <button class="accion" onclick="actualizarUsuario()">Actualizar Datos</button>
   </div>
 
@@ -107,12 +109,11 @@
   <script>
     let listaUsuarios = [];
 
-    // Cambiar de pestaña y recargar datos necesarios
     function mostrarSeccion(id) {
       document.querySelectorAll('.seccion').forEach(sec => sec.classList.remove('activa'));
       document.getElementById(id).classList.add('activa');
       document.getElementById('alerta').style.display = 'none';
-      cargarUsuarios(); // Actualiza la tabla y los desplegables
+      cargarUsuarios();
     }
 
     function mostrarMensaje(texto, esError = false) {
@@ -123,12 +124,10 @@
       alerta.style.color = esError ? '#721c24' : '#155724';
     }
 
-    // 1. Cargar usuarios (para tabla y desplegables)
     async function cargarUsuarios() {
       const res = await fetch('/api/usuarios');
       listaUsuarios = await res.json();
 
-      // Llenar tabla GET
       const tbody = document.getElementById('tabla-usuarios');
       tbody.innerHTML = '';
       listaUsuarios.forEach(u => {
@@ -141,7 +140,6 @@
         </tr>`;
       });
 
-      // Llenar desplegables de Update y Delete
       const updSelect = document.getElementById('upd-select');
       const delSelect = document.getElementById('del-select');
       updSelect.innerHTML = '<option value="">-- Selecciona un usuario --</option>';
@@ -154,7 +152,6 @@
       });
     }
 
-    // 2. Buscar por ID
     async function buscarPorId() {
       const id = document.getElementById('buscar-id').value;
       const divRes = document.getElementById('resultado-id');
@@ -165,7 +162,7 @@
 
       if (!res.ok) {
         divRes.innerHTML = '';
-        return mostrarMensaje(data.mensaje, true);
+        return mostrarMensaje(data.mensaje || data.error, true);
       }
 
       divRes.innerHTML = `
@@ -177,14 +174,13 @@
       `;
     }
 
-    // 3. Insertar usuario
     async function insertarUsuario() {
       const nuevoUsuario = {
         Nombre_Usuarios: document.getElementById('ins-nombre').value,
         Correo_Usuarios: document.getElementById('ins-correo').value,
-        Contraseña_Usuarios: document.getElementById('ins-pass').value,
-        Tipo_Usuarios: document.getElementById('ins-tipo').value,
-        Registro_Usuarios: document.getElementById('ins-registro').value
+        Contrasena_Usuarios: document.getElementById('ins-pass').value,
+        Foto_Usuarios: document.getElementById('ins-foto').value,
+        Tipo_Usuarios: document.getElementById('ins-tipo').value
       };
 
       const res = await fetch('/api/usuarios', {
@@ -194,24 +190,22 @@
       });
       const data = await res.json();
 
-      mostrarMensaje(data.mensaje, !res.ok);
+      mostrarMensaje(data.message || data.error, !res.ok);
       if (res.ok) cargarUsuarios();
     }
 
-    // Autorrellenar campos cuando se elige usuario en el desplegable de Update
     function rellenarFormularioUpdate() {
       const id = Number(document.getElementById('upd-select').value);
       const usuario = listaUsuarios.find(u => u.IdUsuarios === id);
       if (!usuario) return;
 
-      document.getElementById('upd-nombre').value = usuario.Nombre_Usuarios;
-      document.getElementById('upd-correo').value = usuario.Correo_Usuarios;
-      document.getElementById('upd-pass').value = usuario.Contraseña_Usuarios;
-      document.getElementById('upd-tipo').value = usuario.Tipo_Usuarios;
-      document.getElementById('upd-registro').value = usuario.Registro_Usuarios;
+      document.getElementById('upd-nombre').value = usuario.Nombre_Usuarios || '';
+      document.getElementById('upd-correo').value = usuario.Correo_Usuarios || '';
+      document.getElementById('upd-pass').value = '';
+      document.getElementById('upd-foto').value = usuario.Foto_Usuarios || '';
+      document.getElementById('upd-tipo').value = usuario.Tipo_Usuarios || 'Usuario';
     }
 
-    // 4. Actualizar usuario
     async function actualizarUsuario() {
       const id = document.getElementById('upd-select').value;
       if (!id) return mostrarMensaje('Selecciona un usuario del desplegable', true);
@@ -219,9 +213,9 @@
       const datosActualizados = {
         Nombre_Usuarios: document.getElementById('upd-nombre').value,
         Correo_Usuarios: document.getElementById('upd-correo').value,
-        Contraseña_Usuarios: document.getElementById('upd-pass').value,
-        Tipo_Usuarios: document.getElementById('upd-tipo').value,
-        Registro_Usuarios: document.getElementById('upd-registro').value
+        Contrasena_Usuarios: document.getElementById('upd-pass').value,
+        Foto_Usuarios: document.getElementById('upd-foto').value,
+        Tipo_Usuarios: document.getElementById('upd-tipo').value
       };
 
       const res = await fetch(`/api/usuarios/${id}`, {
@@ -231,11 +225,10 @@
       });
       const data = await res.json();
 
-      mostrarMensaje(data.mensaje, !res.ok);
+      mostrarMensaje(data.message || data.error, !res.ok);
       if (res.ok) cargarUsuarios();
     }
 
-    // 5. Eliminar usuario
     async function eliminarUsuario() {
       const id = document.getElementById('del-select').value;
       if (!id) return mostrarMensaje('Selecciona un usuario para eliminar', true);
@@ -243,11 +236,10 @@
       const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
       const data = await res.json();
 
-      mostrarMensaje(data.mensaje, !res.ok);
+      mostrarMensaje(data.mensaje || data.error, !res.ok);
       if (res.ok) cargarUsuarios();
     }
 
-    // Cargar datos al abrir la página por primera vez
     cargarUsuarios();
   </script>
 </body>
