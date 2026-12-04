@@ -57,7 +57,7 @@ async function validarCamposReserva(campos) {
  
 reservasRouter.get('/', async (req, res) => {
     try {
-        const [filas] = await pool.execute('SELECT * FROM reservas ORDER BY IdReserva DESC');
+        const [filas] = await conexion.execute('SELECT * FROM reservas ORDER BY IdReserva DESC');
         res.json(filas);
     } catch (error) {
         manejarError(error, res, 'obtener las reservas');
@@ -68,7 +68,7 @@ reservasRouter.get('/:id', async (req, res) => {
     const id = validarId(req.params.id);
     if (!id) return res.status(400).json({ error: 'El id no es válido' });
     try {
-        const [filas] = await pool.execute('SELECT * FROM reservas WHERE IdReserva=?', [id]);
+        const [filas] = await conexion.execute('SELECT * FROM reservas WHERE IdReserva=?', [id]);
         if (!filas.length) return res.status(404).json({ error: 'Reserva no encontrada' });
         res.json(filas[0]);
     } catch (error) {
@@ -82,7 +82,7 @@ reservasRouter.post('/', async (req, res) => {
         const error = await validarCamposReserva(campos);
         if (error) return res.status(400).json({ error });
  
-        const [result] = await pool.execute(
+        const [result] = await conexino.execute(
             'INSERT INTO reservas (Fecha_Reserva, Numero_Personas, Estado_Reserva, IdUsuarios, IdRestaurantes) VALUES (?, ?, ?, ?, ?)',
             [campos.fecha, campos.numero_personas, campos.estado, campos.id_usuario, campos.id_restaurante]
         );
@@ -110,7 +110,7 @@ reservasRouter.put('/:id', async (req, res) => {
         const error = await validarCamposReserva(campos);
         if (error) return res.status(400).json({ error });
  
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             'UPDATE reservas SET Fecha_Reserva=?, Numero_Personas=?, Estado_Reserva=?, IdUsuarios=?, IdRestaurantes=? WHERE IdReserva=?',
             [campos.fecha, campos.numero_personas, campos.estado, campos.id_usuario, campos.id_restaurante, id]
         );
@@ -135,7 +135,7 @@ reservasRouter.delete('/:id', async (req, res) => {
     const id = validarId(req.params.id);
     if (!id) return res.status(400).json({ error: 'El id no es válido' });
     try {
-        const [result] = await pool.execute('DELETE FROM reservas WHERE IdReserva=?', [id]);
+        const [result] = await conexion.execute('DELETE FROM reservas WHERE IdReserva=?', [id]);
         if (!result.affectedRows) return res.status(404).json({ error: 'Reserva no encontrada' });
         res.json({ message: 'Reserva eliminada correctamente' });
     } catch (error) {
@@ -147,7 +147,7 @@ app.use('/api/reservas', reservasRouter);
  
 app.get('/api/health', async (req, res) => {
     try {
-        await pool.query('SELECT 1');
+        await conexion.query('SELECT 1');
         res.json({ status: 'ok', database: 'connected' });
     } catch (error) {
         res.status(503).json({ status: 'error', database: 'disconnected' });

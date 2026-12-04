@@ -1,11 +1,9 @@
 require("dotenv").config();
-
 const express = require("express");
-const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const conexion = require("./db");
-const bcrypt = require("bcrypt"); 
+
 let cachedIdColumn;
  
 async function obtenerColumnaId() {
@@ -13,7 +11,7 @@ async function obtenerColumnaId() {
         return cachedIdColumn;
     }
  
-    const [filas] = await pool.execute(`
+    const [filas] = await conexion.execute(`
         SELECT COLUMN_NAME
         FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE()
@@ -140,7 +138,7 @@ const router = express.Router();
  
 router.get('/', async (req, res) => {
     try {
-        const [filas] = await pool.execute('SELECT * FROM platos');
+        const [filas] = await conexion.execute('SELECT * FROM platos');
         res.json(filas.map(convertirRespuesta));
     } catch (error) {
         manejarErrorBaseDatos(error, res, 'obtener los platos');
@@ -155,7 +153,7 @@ router.get('/:id', async (req, res) => {
  
     try {
         const idColumn = await obtenerColumnaId();
-        const [filas] = await pool.execute(
+        const [filas] = await conexion.execute(
             `SELECT * FROM platos WHERE \`${idColumn}\` = ?`,
             [id]
         );
@@ -177,7 +175,7 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ error: errorValidacion });
         }
  
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             'INSERT INTO platos (Nombre_Plato, Descripcion_Plato, Precio_Plato, Disponible_Plato, Imagen_Plato, IdRestaurantes) VALUES (?, ?, ?, ?, ?, ?)',
             [campos.nombre_plato, campos.descripcion_plato, campos.precio_plato, campos.disponible, campos.foto_plato, campos.id_restaurante]
         );
@@ -213,7 +211,7 @@ router.put('/:id', async (req, res) => {
         }
  
         const idColumn = await obtenerColumnaId();
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             `UPDATE platos SET Nombre_Plato = ?, Descripcion_Plato = ?, Precio_Plato = ?, Disponible_Plato = ?, Imagen_Plato = ?, IdRestaurantes = ? WHERE \`${idColumn}\` = ?`,
             [campos.nombre_plato, campos.descripcion_plato, campos.precio_plato, campos.disponible, campos.foto_plato, campos.id_restaurante, id]
         );
@@ -247,7 +245,7 @@ router.delete('/:id', async (req, res) => {
  
     try {
         const idColumn = await obtenerColumnaId();
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             `DELETE FROM platos WHERE \`${idColumn}\` = ?`,
             [id]
         );
@@ -265,7 +263,7 @@ app.use('/api/platos', router);
  
 app.get('/api/health', async (req, res) => {
     try {
-        await pool.query('SELECT 1');
+        await conexion.query('SELECT 1');
         res.json({ status: 'ok', database: 'connected' });
     } catch (error) {
         res.status(503).json({ status: 'error', database: 'disconnected' });
@@ -326,7 +324,7 @@ async function validarCamposPedido(campos) {
     }
  
     if (campos.total == null || campos.total === '') {
-        const [filas] = await pool.execute(
+        const [filas] = await conexion.execute(
             'SELECT Precio_Plato FROM platos WHERE IdPlato=?',
             [campos.id_plato]
         );
@@ -355,7 +353,7 @@ async function validarCamposPedido(campos) {
  
 pedidosRouter.get('/', async (req, res) => {
     try {
-        const [filas] = await pool.execute(`
+        const [filas] = await conexion.execute(`
             SELECT p.*, u.Nombre_Usuarios, u.Correo_Usuarios, pl.Nombre_Plato, pl.Imagen_Plato
             FROM pedidos p
             LEFT JOIN usuarios u ON u.IdUsuarios = p.IdUsuarios
@@ -372,7 +370,7 @@ pedidosRouter.get('/:id', async (req, res) => {
     const id = validarId(req.params.id);
     if (!id) return res.status(400).json({ error: 'El id no es válido' });
     try {
-        const [filas] = await pool.execute(`
+        const [filas] = await conexion.execute(`
             SELECT p.*, u.Nombre_Usuarios, u.Correo_Usuarios, pl.Nombre_Plato, pl.Imagen_Plato
             FROM pedidos p
             LEFT JOIN usuarios u ON u.IdUsuarios = p.IdUsuarios
@@ -392,7 +390,7 @@ pedidosRouter.post('/', async (req, res) => {
         const error = await validarCamposPedido(campos);
         if (error) return res.status(400).json({ error });
  
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             'INSERT INTO pedidos (Fecha_Pedido, Estado_Pedido, Numero_Objetos_Pedido, Total_Pedido, IdUsuarios, IdPlato) VALUES (?, ?, ?, ?, ?, ?)',
             [campos.fecha, campos.estado, campos.numero, campos.total, campos.id_usuario, campos.id_plato]
         );
@@ -413,7 +411,7 @@ pedidosRouter.put('/:id', async (req, res) => {
         const error = await validarCamposPedido(campos);
         if (error) return res.status(400).json({ error });
  
-        const [result] = await pool.execute(
+        const [result] = await conexion.execute(
             'UPDATE pedidos SET Fecha_Pedido=?, Estado_Pedido=?, Numero_Objetos_Pedido=?, Total_Pedido=?, IdUsuarios=?, IdPlato=? WHERE IdPedido=?',
             [campos.fecha, campos.estado, campos.numero, campos.total, campos.id_usuario, campos.id_plato, id]
         );
@@ -428,7 +426,7 @@ pedidosRouter.delete('/:id', async (req, res) => {
     const id = validarId(req.params.id);
     if (!id) return res.status(400).json({ error: 'El id no es válido' });
     try {
-        const [result] = await pool.execute('DELETE FROM pedidos WHERE IdPedido=?', [id]);
+        const [result] = await conexion.execute('DELETE FROM pedidos WHERE IdPedido=?', [id]);
         if (!result.affectedRows) return res.status(404).json({ error: 'Pedido no encontrado' });
         res.json({ message: 'Pedido eliminado correctamente' });
     } catch (error) {
@@ -440,7 +438,7 @@ app.use('/api/pedidos', pedidosRouter);
  
 app.get('/api/health', async (req, res) => {
     try {
-        await pool.query('SELECT 1');
+        await conexion.query('SELECT 1');
         res.json({ status: 'ok', database: 'connected' });
     } catch (error) {
         res.status(503).json({ status: 'error', database: 'disconnected' });
