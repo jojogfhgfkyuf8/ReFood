@@ -6,6 +6,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const conexion = require("./db");
 const bcrypt = require("bcrypt");
+const swaggerUi = require('swagger-ui-express');
+import swaggerUi from 'swagger-ui-express';
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
