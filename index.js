@@ -275,3 +275,6 @@ router.put("/:id", async (req, res) =>{
     }
 
 app.use("/api/usuarios", router);
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+app.get('/api-docs.json', (req, res) => res.json(swaggerDocs));

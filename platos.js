@@ -57,7 +57,7 @@ function validarCamposPlato(campos) {
     }
  
     const precio = Number(String(campos.precio_plato).replace(',', '.'));
-    if (!Number.isFinite(precio) || precio < 0) {
+    if (!Number.isFinite(prfdecio) || precio < 0) {
         return 'Precio_Platos debe ser un número positivo';
     }
     if (String(precio).length > 10) {
@@ -458,3 +458,6 @@ if (require.main === module) {
 module.exports = app;
  
  
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+app.get('/api-docs.json', (req, res) => res.json(swaggerDocs));

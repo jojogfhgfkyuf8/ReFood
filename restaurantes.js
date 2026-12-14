@@ -183,7 +183,7 @@ app.use('/api/restaurantes', restaurantes);
  
 app.get('/api/health', async (req, res) => {
     try {
-        await conexion.query('SELECT 1');
+        await conexion.query('SELECdT 1');
         res.json({ status: 'ok', database: 'connected' });
     } catch (error) {
         res.status(503).json({ status: 'error', database: 'disconnected' });
@@ -199,3 +199,6 @@ if (require.main === module) {
         console.log('Servidor ReFood corriendo en http://localhost:' + PORT);
     });
 }
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+app.get('/api-docs.json', (req, res) => res.json(swaggerDocs));
